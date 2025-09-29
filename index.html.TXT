@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Agenda de Álvaro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Favicon / Icono -->
+  <link rel="icon" type="image/png" href="agenda.png">
+  <link rel="shortcut icon" href="agenda.ico">
+
+  <!-- Manifest PWA -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Tema barra del navegador (Android) -->
+  <meta name="theme-color" content="#0b0f1a">
+
+  <style>
+    :root{
+      --bg:#0b0f1a; --bg-2:#0a1126; --card:rgba(255,255,255,0.07); --text:#e6ebff; --muted:#a5b4fc;
+      --pri:#60a5fa; --pri-600:#3b82f6; --danger:#f87171; --danger-600:#ef4444; --ok:#34d399; --ok-600:#10b981; --border:rgba(255,255,255,0.12);
+      --glow:#6ee7ff; color-scheme: dark;
+    }
+    .light{
+      --bg:#f5f7ff; --bg-2:#eaf0ff; --card:rgba(255,255,255,0.75); --text:#0f172a; --muted:#475569;
+      --pri:#2563eb; --pri-600:#1d4ed8; --danger:#ef4444; --danger-600:#dc2626; --ok:#16a34a; --ok-600:#15803d; --border:rgba(0,0,0,0.08);
+      --glow:#60a5fa; color-scheme: light;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(96,165,250,0.25), transparent 40%),
+                  radial-gradient(1000px 600px at 120% 10%, rgba(20,184,166,0.18), transparent 40%),
+                  linear-gradient(180deg, var(--bg), var(--bg-2));
+      overflow-x:hidden;
+    }
+    .neon-grid::before, .neon-grid::after{
+      content:""; position:fixed; inset:-2px; pointer-events:none; z-index:0;
+      background:
+        radial-gradient(600px 200px at 50% -10%, rgba(110,231,255,0.18), transparent 60%),
+        linear-gradient( to bottom, rgba(255,255,255,0.03), rgba(255,255,255,0.01) );
+    }
+    .scanlines{
+      position:fixed; inset:0; pointer-events:none; z-index:0;
+      background: repeating-linear-gradient( to bottom, rgba(255,255,255,0.03), rgba(255,255,255,0.03) 1px, transparent 2px );
+      mix-blend-mode: soft-light; opacity:.25; animation: flicker 6s infinite linear;
+    }
+    @keyframes flicker{ 0%,100%{opacity:.22} 50%{opacity:.28} }
+    header{
+      position:sticky; top:0; z-index:5; display:flex; gap:12px; align-items:center; justify-content:space-between;
+      padding:16px 20px; backdrop-filter:saturate(180%) blur(10px);
+      background: linear-gradient(to bottom, rgba(0,0,0,0.35), rgba(0,0,0,0)); border-bottom:1px solid var(--border);
+    }
+    .light header{ background: linear-gradient(to bottom, rgba(255,255,255,0.75), rgba(255,255,255,0)); }
+    h1{ margin:0; font-size:1.2rem; letter-spacing:.2px; display:flex; gap:10px; align-items:center; }
+    h1 .dot{ width:10px; height:10px; border-radius:999px; background:var(--glow); box-shadow:0 0 16px var(--glow), 0 0 32px var(--glow); }
+    .container{ padding:20px; max-width:1150px; margin:0 auto; display:grid; grid-template-columns: 1fr; gap:16px; position:relative; z-index:1; }
+    @media(min-width:1100px){ .container{ grid-template-columns: 380px 1fr; } }
+    .card{ background: var(--card); border:1px solid var(--border); border-radius:18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.04); overflow:hidden; }
+    .card h2{ font-size:1.05rem; margin:0 0 12px 0; }
+    .card .body{ padding:16px; }
+    label{ font-size:.9rem; color:var(--muted); display:block; margin-bottom:6px; }
+    input[type="text"], input[type="search"], input[type="datetime-local"], textarea, select{
+      width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:12px; background:rgba(0,0,0,0.15);
+      color:var(--text); outline:none; transition:border .2s, box-shadow .2s, background .2s;
+    }
+    .light input[type="text"], .light input[type="search"], .light input[type="datetime-local"], .light textarea, .light select{
+      background:rgba(255,255,255,0.7);
+    }
+    input:focus, textarea:focus, select:focus{ border-color:var(--pri); box-shadow:0 0 0 3px rgba(96,165,250,0.25); }
+    textarea{ min-height:80px; resize:vertical; }
+    input::placeholder, textarea::placeholder{ color:var(--muted); }
+    select{ color-scheme: inherit; appearance:none; -webkit-appearance:none; -moz-appearance:none; padding-right:28px;
+      background-image:
+        linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+        linear-gradient(135deg, var(--muted) 50%, transparent 50%),
+        linear-gradient(to right, transparent, transparent);
+      background-position: calc(100% - 18px) 55%, calc(100% - 12px) 55%, 0 0;
+      background-size: 6px 6px, 6px 6px, 100% 100%; background-repeat: no-repeat;
+    }
+    select option{ background-color: var(--bg); color: var(--text); }
+    .row{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    .actions{ display:flex; gap:8px; flex-wrap:wrap; }
+    button{
+      border:0; border-radius:12px; padding:10px 14px; cursor:pointer; font-weight:600;
+      background: linear-gradient(180deg, rgba(96,165,250,0.2), rgba(96,165,250,0.08));
+      color:var(--text); border:1px solid var(--border);
+      transition: transform .05s ease, box-shadow .15s ease, background .2s;
+    }
+    button:hover{ box-shadow: 0 0 0 3px rgba(96,165,250,0.25); }
+    button:active{ transform: translateY(1px); }
+    .btn{ background: linear-gradient(180deg, var(--pri), var(--pri-600)); color:white; border-color: transparent; }
+    .btn-ghost{ background: transparent; }
+    .btn-danger{ background: linear-gradient(180deg, var(--danger), var(--danger-600)); color:white; border-color: transparent; }
+    .btn-ok{ background: linear-gradient(180deg, var(--ok), var(--ok-600)); color:white; border-color: transparent; }
+    .toggle{ background: transparent; }
+    .segmented{ display:flex; gap:8px; border:1px solid var(--border); padding:6px; border-radius:999px; background:rgba(0,0,0,0.15); }
+    .segmented button{ padding:8px 14px; border-radius:999px; }
+    .active{ box-shadow: 0 0 0 3px rgba(96,165,250,0.25), inset 0 -2px 0 rgba(255,255,255,0.18); }
+    .tools{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .tools input[type="search"]{ flex:1; min-width:220px; }
+    .event{ display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:start; padding:14px; border-top:1px solid var(--border); }
+    .event:first-child{ border-top:0; }
+    .event h3{ margin:0; font-size:1rem; display:flex; gap:8px; align-items:center; }
+    .meta{ font-size:.85rem; color:var(--muted); display:flex; gap:10px; flex-wrap:wrap; }
+    .tag{ font-size:.75rem; padding:2px 8px; border-radius:999px; border:1px solid var(--border); }
+    .empty{ padding:20px; color:var(--muted); text-align:center; }
+    .completed h3, .completed .meta, .completed p{ text-decoration:line-through; opacity:.65; }
+
+    /* Calendario */
+    .cal-header{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+    .cal-title{ font-weight:700; letter-spacing:.3px; }
+    .cal-grid{ display:grid; grid-template-columns: repeat(7, 1fr); gap:6px; }
+    .cal-weekday{ text-align:center; font-size:.8rem; color:var(--muted); padding:6px 0; }
+    .cal-cell{ background: rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:12px; min-height:94px; padding:8px;
+      display:flex; flex-direction:column; gap:6px; position:relative; transition: border .15s, transform .05s; cursor:pointer; }
+    .cal-cell:hover{ border-color:var(--pri); }
+    .cal-date{ font-size:.85rem; opacity:.85; display:flex; align-items:center; justify-content:space-between; }
+    .cal-badge{ font-size:.7rem; padding:2px 6px; border-radius:999px; border:1px solid var(--border); background:rgba(96,165,250,0.15); }
+    .cal-today{ outline:2px solid var(--pri); box-shadow:0 0 18px rgba(96,165,250,0.25); }
+    .cal-out{ opacity:.45; }
+    .dot-wrap{ display:flex; gap:4px; flex-wrap:wrap; }
+    .dot{ width:6px; height:6px; border-radius:999px; background: var(--pri); box-shadow: 0 0 8px rgba(96,165,250,.7); }
+    .dot.done{ background: var(--ok); box-shadow: 0 0 8px rgba(16,185,129,.7); }
+    .cal-side{ margin-top:12px; border-top:1px solid var(--border); padding-top:12px; }
+    .cal-side h3{ margin:0 0 10px 0; font-size:1rem; }
+    .side-empty{ color:var(--muted); font-size:.9rem; }
+  </style>
+</head>
+<body class="neon-grid">
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header>
+    <h1><span class="dot"></span> <span id="appName">Agenda de Álvaro</span></h1>
+    <div class="actions" style="gap:12px; align-items:center;">
+      <button id="renameBtn" class="btn-ghost" title="Renombrar">✏️ Renombrar</button>
+      <div class="segmented" role="tablist" aria-label="Cambiar vista">
+        <button id="btnVistaLista" class="active" role="tab" aria-selected="true">🧾 Lista</button>
+        <button id="btnVistaCal" role="tab" aria-selected="false">🗓️ Calendario</button>
+      </div>
+      <button id="toggleTheme" class="toggle" title="Tema">🌙/☀️</button>
+      <button id="installBtn" class="btn" style="display:none;" title="Instalar en el dispositivo">📲 Instalar</button>
+      <button id="exportBtn" class="btn-ghost">Exportar</button>
+      <label class="btn-ghost" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+        Importar <input id="importInput" type="file" accept="application/json" style="display:none" />
+      </label>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Formulario -->
+    <section class="card">
+      <div class="body">
+        <h2 id="formTitle">Añadir evento</h2>
+        <form id="form-evento">
+          <div>
+            <label for="titulo">Título</label>
+            <input type="text" id="titulo" placeholder="Ej: Reunión, Cumpleaños, Médico…" required />
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <label for="fechaHora">Fecha y hora</label>
+              <input type="datetime-local" id="fechaHora" required />
+            </div>
+            <div>
+              <label for="etiqueta">Etiqueta (opcional)</label>
+              <input type="text" id="etiqueta" placeholder="Trabajo, Personal…" />
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" placeholder="Notas, ubicación, enlaces…"></textarea>
+          </div>
+          <div class="actions" style="margin-top:12px;">
+            <button type="submit" class="btn" id="saveBtn">Guardar</button>
+            <button type="button" class="btn-ghost" id="cancelEditBtn" style="display:none;">Cancelar edición</button>
+          </div>
+        </form>
+        <p class="footer-note">Los datos se guardan en tu navegador (LocalStorage).</p>
+      </div>
+    </section>
+
+    <!-- LISTA -->
+    <section class="card" id="vistaLista" aria-labelledby="btnVistaLista">
+      <div class="body">
+        <div class="tools" style="margin-bottom:10px;">
+          <input type="search" id="buscar" placeholder="Buscar por título, descripción o etiqueta…" />
+          <select id="filtro" title="Filtro">
+            <option value="todos">Todos</option>
+            <option value="pendientes">Pendientes</option>
+            <option value="completados">Completados</option>
+            <option value="proximos">Próximos (7 días)</option>
+            <option value="pasados">Pasados</option>
+          </select>
+        </div>
+        <div id="lista-eventos"></div>
+        <div class="empty" id="emptyMsg" style="display:none;">No hay eventos que coincidan.</div>
+      </div>
+    </section>
+
+    <!-- CALENDARIO -->
+    <section class="card" id="vistaCal" style="display:none;" aria-labelledby="btnVistaCal">
+      <div class="body">
+        <div class="cal-header">
+          <div class="actions">
+            <button id="prevMonth" class="btn-ghost" title="Mes anterior">◀</button>
+            <button id="todayBtn" class="btn-ghost" title="Hoy">Hoy</button>
+            <button id="nextMonth" class="btn-ghost" title="Mes siguiente">▶</button>
+          </div>
+          <div class="cal-title" id="calTitle">Mes Año</div>
+          <div class="actions">
+            <select id="calFilter">
+              <option value="todos">Todos</option>
+              <option value="pendientes">Pendientes</option>
+              <option value="completados">Completados</option>
+            </select>
+          </div>
+        </div>
+        <div class="cal-grid" id="calWeekdays"></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-side" id="calSide">
+          <h3 id="calSideTitle">Eventos del día</h3>
+          <div id="calSideList" class="side-empty">Selecciona un día para ver sus eventos.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+  (function(){
+    const STORAGE_KEY = 'agenda_eventos_v3';
+    const THEME_KEY = 'agenda_theme_mode';
+    const VIEW_KEY = 'agenda_view_mode';
+    const NAME_KEY = 'agenda_app_name';
+
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+
+    // PWA: registrar Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js')
+          .catch(err => console.warn('SW registro falló:', err));
+      });
+    }
+
+    // PWA: gestionar "beforeinstallprompt"
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+
+    // Form
+    const form = $('#form-evento');
+    const formTitle = $('#formTitle');
+    const saveBtn = $('#saveBtn');
+    const cancelEditBtn = $('#cancelEditBtn');
+    const inputTitulo = $('#titulo');
+    const inputFechaHora = $('#fechaHora');
+    const inputDescripcion = $('#descripcion');
+    const inputEtiqueta = $('#etiqueta');
+
+    // List view
+    const buscar = $('#buscar');
+    const filtro = $('#filtro');
+    const lista = $('#lista-eventos');
+    const emptyMsg = $('#emptyMsg');
+
+    // Calendar view
+    const vistaLista = $('#vistaLista');
+    const vistaCal = $('#vistaCal');
+    const btnVistaLista = $('#btnVistaLista');
+    const btnVistaCal = $('#btnVistaCal');
+
+    const calTitle = $('#calTitle');
+    const calWeekdays = $('#calWeekdays');
+    const calGrid = $('#calGrid');
+    const calSideTitle = $('#calSideTitle');
+    const calSideList = $('#calSideList');
+    const calFilter = $('#calFilter');
+    const prevMonth = $('#prevMonth');
+    const nextMonth = $('#nextMonth');
+    const todayBtn = $('#todayBtn');
+
+    // Common actions
+    const exportBtn = $('#exportBtn');
+    const importInput = $('#importInput');
+    const toggleThemeBtn = $('#toggleTheme');
+    const renameBtn = $('#renameBtn');
+    const appNameEl = $('#appName');
+
+    // State
+    let eventos = load(STORAGE_KEY) || [];
+    let editingId = null;
+
+    // Calendar state
+    const today = new Date();
+    let viewYear = today.getFullYear();
+    let viewMonth = today.getMonth(); // 0..11
+    let selectedDate = null; // 'YYYY-MM-DD'
+
+    // NAME
+    (function initName(){
+      const name = localStorage.getItem(NAME_KEY) || 'Agenda de Álvaro';
+      setAppName(name);
+      renameBtn.addEventListener('click', ()=>{
+        const current = localStorage.getItem(NAME_KEY) || 'Agenda de Álvaro';
+        const nuevo = prompt('Nuevo nombre para la agenda:', current);
+        if(nuevo && nuevo.trim()){
+          const safe = nuevo.trim();
+          localStorage.setItem(NAME_KEY, safe);
+          setAppName(safe);
+        }
+      });
+      function setAppName(name){
+        appNameEl.textContent = name;
+        document.title = name;
+      }
+    })();
+
+    // THEME
+    (function initTheme(){
+      const pref = localStorage.getItem(THEME_KEY) || 'dark';
+      if(pref === 'light'){ document.documentElement.classList.add('light'); }
+      else{ document.documentElement.classList.remove('light'); }
+      toggleThemeBtn.addEventListener('click', ()=>{
+        document.documentElement.classList.toggle('light');
+        localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('light') ? 'light' : 'dark');
+      });
+    })();
+
+    // VIEW switch
+    (function initView(){
+      const v = localStorage.getItem(VIEW_KEY) || 'lista';
+      setView(v);
+      btnVistaLista.addEventListener('click', ()=>setView('lista'));
+      btnVistaCal.addEventListener('click', ()=>setView('cal'));
+      function setView(v){
+        if(v==='lista'){
+          vistaLista.style.display = '';
+          vistaCal.style.display = 'none';
+          btnVistaLista.classList.add('active'); btnVistaLista.setAttribute('aria-selected','true');
+          btnVistaCal.classList.remove('active'); btnVistaCal.setAttribute('aria-selected','false');
+          localStorage.setItem(VIEW_KEY,'lista');
+        }else{
+          vistaLista.style.display = 'none';
+          vistaCal.style.display = '';
+          btnVistaCal.classList.add('active'); btnVistaCal.setAttribute('aria-selected','true');
+          btnVistaLista.classList.remove('active'); btnVistaLista.setAttribute('aria-selected','false');
+          localStorage.setItem(VIEW_KEY,'cal');
+          renderCalendar();
+        }
+      }
+    })();
+
+    // Helpers
+    function load(k){ try{ return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(eventos)); }
+    function uid(){ return Math.random().toString(36).slice(2)+Date.now().toString(36); }
+    function fmtFull(dIso){
+      const d = new Date(dIso);
+      return new Intl.DateTimeFormat('es-ES', { dateStyle:'medium', timeStyle:'short' }).format(d);
+    }
+    function startOfDayISO(d){
+      const dt = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      return dt.toISOString().slice(0,10);
+    }
+    function fromISODate(isoDate){ const [y,m,d] = isoDate.split('-').map(Number); return new Date(y, m-1, d); }
+    function isWithin7Days(dIso){ const now=new Date(); const d=new Date(dIso); const diff=(d-now)/(1000*60*60*24); return diff>=0&&diff<=7; }
+    function isPast(dIso){ return new Date(dIso) < new Date(); }
+
+    function resetForm(){
+      form.reset();
+      editingId = null;
+      formTitle.textContent = 'Añadir evento';
+      saveBtn.textContent = 'Guardar';
+      cancelEditBtn.style.display = 'none';
+      if(selectedDate){
+        const dt = fromISODate(selectedDate);
+        document.getElementById('fechaHora').value = new Date(dt.getTime() - dt.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      }
+    }
+    cancelEditBtn.addEventListener('click', resetForm);
+
+    // CRUD
+    form.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const titulo = inputTitulo.value.trim();
+      const fechaHora = inputFechaHora.value;
+      if(!titulo || !fechaHora) return;
+      const payload = {
+        id: editingId || uid(),
+        titulo,
+        fechaHora: new Date(fechaHora).toISOString(),
+        descripcion: inputDescripcion.value.trim(),
+        etiqueta: (inputEtiqueta.value || '').trim(),
+        completado: editingId ? (eventos.find(x=>x.id===editingId)?.completado || false) : false,
+        creadoEn: editingId ? (eventos.find(x=>x.id===editingId)?.creadoEn || new Date().toISOString()) : new Date().toISOString()
+      };
+      if(editingId){ eventos = eventos.map(ev => ev.id===editingId ? payload : ev); }
+      else{ eventos.push(payload); }
+      save(); renderList(); renderCalendar(); resetForm();
+    });
+
+    function onDelete(id){
+      const ev = eventos.find(e=>e.id===id);
+      if(!ev) return;
+      const ok = confirm(`¿Borrar "${ev.titulo}"? Esta acción no se puede deshacer.`);
+      if(!ok) return;
+      eventos = eventos.filter(e=>e.id!==id);
+      save(); renderList(); renderCalendar();
+    }
+    function onToggleDone(id){
+      eventos = eventos.map(e => e.id===id ? {...e, completado: !e.completado} : e);
+      save(); renderList(); renderCalendar();
+    }
+    function onEdit(id){
+      const ev = eventos.find(e=>e.id===id);
+      if(!ev) return;
+      editingId = id;
+      formTitle.textContent = 'Editar evento';
+      saveBtn.textContent = 'Actualizar';
+      cancelEditBtn.style.display = 'inline-block';
+      inputTitulo.value = ev.titulo;
+      inputFechaHora.value = new Date(ev.fechaHora).toISOString().slice(0,16);
+      inputDescripcion.value = ev.descripcion || '';
+      inputEtiqueta.value = ev.etiqueta || '';
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    // LISTA: búsqueda y filtros
+    buscar.addEventListener('input', renderList);
+    filtro.addEventListener('change', renderList);
+    function matchesQuery(ev, q){
+      if(!q) return true;
+      const hay = (ev.titulo+' '+(ev.descripcion||'')+' '+(ev.etiqueta||'')).toLowerCase();
+      return hay.includes(q.toLowerCase());
+    }
+    function applyFilter(arr, f){
+      switch(f){
+        case 'pendientes': return arr.filter(e=>!e.completado && !isPast(e.fechaHora));
+        case 'completados': return arr.filter(e=>e.completado);
+        case 'proximos': return arr.filter(e=>!e.completado && isWithin7Days(e.fechaHora));
+        case 'pasados': return arr.filter(e=>isPast(e.fechaHora));
+        default: return arr;
+      }
+    }
+    function escapeHtml(str){ return (str||'').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[s])); }
+
+    function renderList(){
+      const q = buscar.value?.trim() || '';
+      const f = filtro.value || 'todos';
+      let arr = eventos.slice().sort((a,b)=> new Date(a.fechaHora) - new Date(b.fechaHora));
+      arr = arr.filter(e=>matchesQuery(e,q));
+      arr = applyFilter(arr,f);
+      lista.innerHTML = '';
+      emptyMsg.style.display = arr.length ? 'none' : 'block';
+      arr.forEach(ev=>{
+        const item = document.createElement('div');
+        item.className = 'event ' + (ev.completado ? 'completed' : '');
+        item.innerHTML = `
+          <div>
+            <h3>${escapeHtml(ev.titulo)} ${ev.etiqueta ? `<span class="tag">#${escapeHtml(ev.etiqueta)}</span>`:''}</h3>
+            <div class="meta">
+              <span>🗓 ${fmtFull(ev.fechaHora)}</span>
+              ${ev.descripcion ? `<span>📝 ${escapeHtml(ev.descripcion)}</span>`:''}
+            </div>
+          </div>
+          <div class="right">
+            <button class="btn-ok" title="Completar / Deshacer">✓</button>
+            <button class="btn-ghost" title="Editar">✏️</button>
+            <button class="btn-danger" title="Borrar">🗑</button>
+          </div>`;
+        const [btnDone, btnEdit, btnDel] = item.querySelectorAll('button');
+        btnDone.addEventListener('click', ()=>onToggleDone(ev.id));
+        btnEdit.addEventListener('click', ()=>onEdit(ev.id));
+        btnDel.addEventListener('click', ()=>onDelete(ev.id));
+        lista.appendChild(item);
+      });
+    }
+
+    // EXPORT / IMPORT
+    exportBtn.addEventListener('click', ()=>{
+      const a = document.createElement('a');
+      a.href = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(eventos, null, 2));
+      a.download = `agenda-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    });
+    importInput.addEventListener('change', async (e)=>{
+      const file = e.target.files?.[0]; if(!file) return;
+      try{
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if(!Array.isArray(parsed)) throw new Error('Formato inválido');
+        const map = new Map(eventos.map(e=>[e.id,e]));
+        parsed.forEach(p=>{ if(!p.id) p.id = uid(); map.set(p.id, {...map.get(p.id), ...p}); });
+        eventos = Array.from(map.values());
+        save(); renderList(); renderCalendar(); alert('Importación completada ✅');
+      }catch(err){
+        alert('No se pudo importar: ' + (err?.message || err));
+      }finally{
+        importInput.value = '';
+      }
+    });
+
+    // CALENDARIO
+    const weekdayNames = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+    function renderCalendar(){
+      const locale = 'es-ES';
+      const ref = new Date(viewYear, viewMonth, 1);
+      const monthName = ref.toLocaleDateString(locale, {month:'long', year:'numeric'});
+      calTitle.textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+      calWeekdays.innerHTML = '';
+      weekdayNames.forEach(w=>{
+        const div = document.createElement('div'); div.className = 'cal-weekday'; div.textContent = w; calWeekdays.appendChild(div);
+      });
+
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      const startDay = (firstDay.getDay() + 6) % 7; // lunes=0
+      const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+      const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+      const cells = [];
+      for(let i = startDay; i>0; i--){
+        cells.push({ day: prevMonthDays - i + 1, out: true, date: new Date(viewYear, viewMonth-1, prevMonthDays - i + 1) });
+      }
+      for(let d = 1; d<=daysInMonth; d++){
+        cells.push({ day:d, out:false, date: new Date(viewYear, viewMonth, d) });
+      }
+      while(cells.length % 7 !== 0){
+        const nd = cells.length - (startDay + daysInMonth) + 1;
+        cells.push({ day: nd, out:true, date: new Date(viewYear, viewMonth+1, nd) });
+      }
+
+      calGrid.innerHTML = '';
+      const byDay = groupEventsByDate(eventos, calFilter.value);
+      cells.forEach(c=>{
+        const iso = startOfDayISO(c.date);
+        const info = byDay.get(iso);
+        const div = document.createElement('div');
+        div.className = 'cal-cell' + (c.out ? ' cal-out' : '') + (iso === startOfDayISO(new Date()) ? ' cal-today' : '');
+        div.setAttribute('data-iso', iso);
+        const badge = info ? `<span class="cal-badge" title="${info.total} evento(s)">${info.total}</span>` : '';
+        div.innerHTML = `<div class="cal-date"><span>${c.day}</span>${badge}</div><div class="dot-wrap">${renderDots(info)}</div>`;
+        div.addEventListener('click', ()=>{
+          selectedDate = iso;
+          const dt = new Date(c.date.getFullYear(), c.date.getMonth(), c.date.getDate());
+          document.getElementById('fechaHora').value = new Date(dt.getTime() - dt.getTimezoneOffset()*60000).toISOString().slice(0,16);
+          renderCalSide(iso, info);
+          $$('.cal-cell.selected').forEach(el=>el.classList.remove('selected'));
+          div.classList.add('selected');
+        });
+        calGrid.appendChild(div);
+      });
+
+      if(selectedDate){ renderCalSide(selectedDate, byDay.get(selectedDate)); }
+      else{
+        calSideTitle.textContent = 'Eventos del día';
+        calSideList.className = 'side-empty';
+        calSideList.textContent = 'Selecciona un día para ver sus eventos.';
+      }
+    }
+    function renderDots(info){
+      if(!info) return '';
+      const arr = info.items.slice(0,6);
+      return arr.map(e=>`<span class="dot ${e.completado?'done':''}" title="${escapeHtml(e.titulo)}"></span>`).join('');
+    }
+    function groupEventsByDate(list, calFilterValue){
+      let arr = list.slice();
+      if(calFilterValue === 'pendientes') arr = arr.filter(e=>!e.completado);
+      if(calFilterValue === 'completados') arr = arr.filter(e=>e.completado);
+      const map = new Map();
+      arr.forEach(e=>{
+        const key = startOfDayISO(new Date(e.fechaHora));
+        if(!map.has(key)) map.set(key, { total:0, items:[] });
+        map.get(key).total++; map.get(key).items.push(e);
+      });
+      for(const k of map.keys()){
+        map.get(k).items.sort((a,b)=> new Date(a.fechaHora) - new Date(b.fechaHora));
+      }
+      return map;
+    }
+    function renderCalSide(iso, info){
+      const d = new Date(iso+'T00:00:00');
+      const title = new Intl.DateTimeFormat('es-ES', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(d);
+      const TitleCap = title.charAt(0).toUpperCase() + title.slice(1);
+      calSideTitle.textContent = TitleCap;
+      if(!info || info.items.length === 0){
+        calSideList.className = 'side-empty';
+        calSideList.textContent = 'No hay eventos para este día. ¡Añade uno con el formulario de la izquierda!';
+        return;
+      }
+      calSideList.className = ''; calSideList.innerHTML = '';
+      info.items.forEach(ev=>{
+        const div = document.createElement('div');
+        div.className = 'event ' + (ev.completado ? 'completed' : '');
+        div.innerHTML = `
+          <div>
+            <h3>${escapeHtml(ev.titulo)} ${ev.etiqueta ? `<span class="tag">#${escapeHtml(ev.etiqueta)}</span>`:''}</h3>
+            <div class="meta">
+              <span>🕒 ${new Date(ev.fechaHora).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</span>
+              ${ev.descripcion ? `<span>📝 ${escapeHtml(ev.descripcion)}</span>`:''}
+            </div>
+          </div>
+          <div class="right">
+            <button class="btn-ok" title="Completar / Deshacer">✓</button>
+            <button class="btn-ghost" title="Editar">✏️</button>
+            <button class="btn-danger" title="Borrar">🗑</button>
+          </div>`;
+        const [btnDone,btnEdit,btnDel] = div.querySelectorAll('button');
+        btnDone.addEventListener('click', ()=>onToggleDone(ev.id));
+        btnEdit.addEventListener('click', ()=>onEdit(ev.id));
+        btnDel.addEventListener('click', ()=>onDelete(ev.id));
+        calSideList.appendChild(div);
+      });
+    }
+
+    // Atajo buscar
+    document.addEventListener('keydown', (e)=>{
+      const isMac = navigator.platform.toUpperCase().includes('MAC');
+      if((isMac && e.metaKey && e.key==='k') || (!isMac && e.ctrlKey && e.key==='k')){
+        e.preventDefault(); document.getElementById('buscar').focus();
+      }
+    });
+
+    // Init
+    renderList(); renderCalendar();
+  })();
+  </script>
+</body>
+</html>

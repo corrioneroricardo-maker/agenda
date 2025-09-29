@@ -1,0 +1,71 @@
+// Cambia este nombre en cada versión para forzar actualización
+const CACHE_NAME = 'agenda-alvaro-v1';
+
+// Archivos a cachear para offline
+const ASSETS = [
+  './',
+  './index.html',
+  './agenda.png',
+  './agenda.ico',
+  './manifest.json'
+];
+
+// Instalar: precache
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+  self.skipWaiting();
+});
+
+// Activar: limpiar cachés antiguas
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.map(k => (k !== CACHE_NAME ? caches.delete(k) : null)))
+    )
+  );
+  self.clients.claim();
+});
+
+// Fetch: cache-first con actualización silenciosa y fallback a index.html
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+
+  // Solo GET
+  if (req.method !== 'GET') return;
+
+  // Navegación (document) -> servir index.html como fallback
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        try {
+          const fresh = await fetch(req);
+          return fresh;
+        } catch (e) {
+          const cache = await caches.open(CACHE_NAME);
+          const cached = await cache.match('./index.html');
+          return cached || Response.error();
+        }
+      })()
+    );
+    return;
+  }
+
+  // Otros recursos
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
+      const fetchPromise = fetch(req).then((networkRes) => {
+        // Actualiza caché en segundo plano para recursos del mismo origen
+        try {
+          const url = new URL(req.url);
+          if (url.origin === location.origin) {
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, networkRes.clone()));
+          }
+        } catch (e) {}
+        return networkRes;
+      }).catch(() => cached);
+      return cached || fetchPromise;
+    })
+  );
+});

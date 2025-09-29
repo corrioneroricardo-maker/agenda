@@ -1,0 +1,13 @@
+{
+  "name": "Agenda-v1",
+  "short_name": "Agenda",
+  "description": "Agenda personal con vista lista y calendario, modo oscuro y guardado local.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0f1a",
+  "theme_color": "#0b0f1a",
+  "icons": [
+    { "src": "agenda.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "agenda.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}
